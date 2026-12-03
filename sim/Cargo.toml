@@ -1,0 +1,24 @@
+[package]
+name = "drivesim"
+version = "0.1.0"
+edition = "2021"
+description = "Arcade driving game core: car physics, tracks and renderer, compiled to WebAssembly"
+license = "MIT"
+repository = "https://github.com/deondon/drivingsimbuddy"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# 🕹️ ADR-0050: `full` (default) = every mode; `arcade` = only what the public Arcade needs.
+# Arcade-only build: cargo build --no-default-features --features arcade
+[features]
+default = ["arcade"]
+arcade = []
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+codegen-units = 1
+strip = true

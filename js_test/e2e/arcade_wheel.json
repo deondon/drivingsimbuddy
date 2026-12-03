@@ -1,0 +1,27 @@
+{
+  "name": "🕹️ arcade page: G29 preset + 🎮 Fix controls",
+  "covers": "ADR-0050 E1: a G29 is found by itself (hint 🛞); preset gas = right pedal, brake = middle; the 3-step wizard saves the owner's brake-left setup.",
+  "path": "/arcade",
+  "noServerCalls": true,
+  "local": { "dsa.settings": "{\"sound\":false,\"camera\":0,\"quality\":\"classic\"}" },
+  "timeout": 90,
+  "steps": [
+    { "at": 0, "tap": "cross", "note": "any wheel button starts" },
+    { "at": 0.6, "expect": { "tele.running": true, "dom:[data-a=\"hint\"]": "🛞 wheel · right pedal gas · middle pedal brake" }, "note": "wheel found, preset hint" },
+    { "at": 0.8, "right": 1, "expect": { "tele.gas": ">0.95", "tele.brake": "<0.05" }, "note": "right pedal = gas" },
+    { "at": 2.8, "expect": { "tele.kmh": ">20" }, "within": 1, "note": "2 s of gas → over 20 km/h" },
+    { "at": 3.0, "right": 0, "middle": 1, "expect": { "tele.brake": ">0.95", "tele.gas": "<0.05" }, "note": "middle pedal = brake" },
+    { "at": 3.6, "middle": 0, "left": 1, "expect": { "tele.brake": "<0.05", "tele.gas": "<0.05" }, "note": "left pedal does nothing in the preset" },
+    { "at": 4.0, "left": 0, "click": "[data-a=\"fix\"]", "expect": { "dom:[data-w=\"step\"]": "🟢 Press the gas", "tele.running": false }, "note": "🎮 Fix controls opens, the car holds" },
+    { "at": 4.5, "right": 1, "expect": { "dom:[data-w=\"step\"]": "🟢 Press the gas" } },
+    { "at": 5.0, "right": 0, "expect": { "dom:[data-w=\"step\"]": "🔴 Press the brake" }, "note": "step 2" },
+    { "at": 5.5, "left": 1 },
+    { "at": 6.0, "left": 0, "expect": { "dom:[data-w=\"step\"]": "⬅️ Turn left" }, "note": "step 3" },
+    { "at": 6.5, "wheelDeg": -120 },
+    { "at": 7.0, "wheelDeg": 0, "expect": { "dom:[data-a=\"hint\"]": "🛞 wheel · your gas + brake" }, "note": "saved, hint says your controls" },
+    { "at": 7.4, "tap": "cross" },
+    { "at": 8.0, "left": 1, "expect": { "tele.running": true, "tele.brake": ">0.95" }, "note": "left pedal now brakes" },
+    { "at": 8.5, "left": 0, "wheelDeg": -45, "expect": { "tele.steer": "<-0.3" }, "note": "turn left still steers left" },
+    { "at": 9.0, "wheelDeg": 0, "click": "[data-a=\"unfix\"]", "expect": { "dom:[data-a=\"hint\"]": "🛞 wheel · right pedal gas · middle pedal brake" }, "note": "↺ Preset forgets them" }
+  ]
+}

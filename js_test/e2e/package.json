@@ -1,0 +1,8 @@
+{
+  "name": "drivingsimbuddy-e2e",
+  "private": true,
+  "description": "ADR-0049: fake G29 end-to-end tests (headless Chromium via Playwright). Test-only.",
+  "type": "module",
+  "scripts": { "e2e": "bun run.ts" },
+  "devDependencies": { "playwright": "1.58.2" }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "🕹️ arcade page: keyboard drives, no server calls",
+  "covers": "ADR-0050 E1: /arcade loads with no errors and no /api calls; ↑ starts and drives (> 20 km/h in 2 s); the hint says ⌨️.",
+  "path": "/arcade",
+  "noServerCalls": true,
+  "local": { "dsa.settings": "{\"sound\":false,\"camera\":0,\"quality\":\"classic\"}" },
+  "steps": [
+    { "at": 0, "expect": { "dom:[data-d=\"start\"]": "▶ Drive", "tele.mode": "arcade", "tele.running": false, "dom:#game[data-wasm=\"sim-arcade.wasm\"] [data-d=\"start\"]": "▶ Drive" }, "note": "▶ Drive shows, Arcade mode, on the Arcade-only sim-arcade.wasm" },
+    { "at": 0.3, "keydown": "ArrowUp", "expect": { "tele.running": true, "tele.gas": ">0.95" }, "note": "↑ starts the drive and is the gas" },
+    { "at": 2.5, "expect": { "tele.kmh": ">20" }, "within": 1, "note": "2 s of ↑ → over 20 km/h" },
+    { "at": 2.6, "keyup": "ArrowUp", "expect": { "dom:[data-a=\"hint\"]": "~^⌨️", "tele.gas": "<0.05" }, "note": "hint shows the keyboard" },
+    { "at": 2.8, "keydown": "ArrowDown", "expect": { "tele.brake": ">0.95" }, "note": "↓ brakes" },
+    { "at": 3.2, "keyup": "ArrowDown" }
+  ]
+}

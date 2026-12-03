@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Driving Sim · Arcade</title>
+<!-- 🕹️ ADR-0050 E1: the simple public Arcade page. Static: no template actions, no server calls;
+     every path is relative, so the same file runs on a server path (/arcade) and from a
+     plain folder (E2 dist/). Settings, bests and ghosts stay in this browser (localStorage). -->
+<link rel="stylesheet" href="drive.css">
+<style>
+  :root{color-scheme:dark;}
+  [hidden]{display:none !important;}
+  body{margin:0; background:#121212; color:#f2f2f2; font-family:system-ui,-apple-system,"Segoe UI",sans-serif;}
+  header.a-top{display:flex; align-items:center; gap:10px; padding:10px max(14px,env(safe-area-inset-left)); border-bottom:1px solid #333; background:#121212;}
+  header.a-top h1{font-size:18px; margin:0; flex:1;}
+  main{max-width:1100px; margin:0 auto; padding:12px max(14px,env(safe-area-inset-left)) 32px;}
+  .a-icon{background:#1e1e1e; color:#f2f2f2; border:1px solid #333; border-radius:999px; padding:6px 12px; font-size:15px; cursor:pointer;}
+  .a-icon[aria-expanded="true"]{border-color:#ff5500;}
+  .a-settings{display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; padding:10px max(14px,env(safe-area-inset-left)); border-bottom:1px solid #333; background:#181818;}
+  .a-settings .ds-pill{font-size:15px; padding:8px 14px;}
+  /* HUD: big speed, lap time, 👻 delta. */
+  .a-hud{position:absolute; left:12px; top:10px; display:grid; gap:6px; justify-items:start; pointer-events:none; text-shadow:0 1px 3px #000;}
+  .a-speed{background:rgba(18,18,18,.62); border-radius:12px; padding:2px 12px 6px;}
+  .a-speed b{font-size:clamp(44px,10vw,96px); font-weight:900; font-variant-numeric:tabular-nums; line-height:1; letter-spacing:-.02em;}
+  .a-speed span{font-size:14px; color:#999; margin-left:6px;}
+  .a-time{background:rgba(18,18,18,.62); border-radius:10px; padding:4px 12px; font-size:clamp(18px,3vw,28px); font-weight:800; font-variant-numeric:tabular-nums;}
+  .a-time small{font-size:.6em; color:#999; font-weight:600; margin-left:8px;}
+  .a-hud .ds-badge.delta{font-size:clamp(16px,2.6vw,24px); font-weight:800; padding:4px 12px; background:rgba(18,18,18,.62);}
+  .ds-overlay .a-go{font-size:clamp(22px,4vw,34px); padding:14px 40px;}
+  .ds-overlay p{font-size:clamp(15px,2.4vw,20px);}
+  .a-bar{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px;}
+  .a-hint{flex:1 1 260px; font-size:15px; color:#f2f2f2; background:#1e1e1e; border:1px solid #333; border-radius:999px; padding:7px 14px;}
+  .a-bar .ds-pill{font-size:14px; padding:7px 14px;}
+  /* 🎮 Fix controls: a panel over the road, one step at a time. */
+  .a-wizard{position:absolute; inset:0; display:grid; place-items:center; background:rgba(18,18,18,.88); z-index:5; text-align:center;}
+  .a-wizard > div{display:grid; gap:12px; justify-items:center; max-width:90%;}
+  .a-wizard b{font-size:20px;}
+  .a-wizard p{margin:0; font-size:clamp(22px,4vw,34px); font-weight:800;}
+  .a-wizard ol{list-style:none; display:flex; gap:8px; padding:0; margin:0;}
+  .a-wizard li{width:34px; height:34px; border-radius:50%; display:grid; place-items:center; border:2px solid #333; color:#999; font-weight:800;}
+  .a-wizard li.on{border-color:#ff5500; color:#f2f2f2;}
+  .a-wizard li.done{background:#4cc46a; border-color:#4cc46a; color:#121212;}
+  .a-wizard .k{color:#999; font-size:14px;}
+  .a-credit{color:#999; font-size:12px; margin:14px 0 0;}
+</style>
+</head>
+<body>
+<header class="a-top">
+  <h1>🕹️ Arcade</h1>
+  <button type="button" class="a-icon" data-a="gear" aria-expanded="false" aria-controls="a-settings" title="Settings">⚙️</button>
+</header>
+<div class="a-settings" id="a-settings" data-a="settings" hidden>
+  <button type="button" class="ds-pill" data-s="sound">🔊 Sound on</button>
+  <button type="button" class="ds-pill" data-s="camera">🎥 Chase</button>
+  <button type="button" class="ds-pill" data-s="quality">🖥️ 3D</button>
+</div>
+<main>
+  <div class="ds" id="game">
+    <div class="ds-screen">
+      <canvas data-d="canvas" width="640" height="360" tabindex="0" aria-label="Driving view"></canvas>
+      <div class="a-hud">
+        <div class="a-speed"><b data-d="speed">0</b><span>km/h</span></div>
+        <div class="a-time">⏱ <span data-d="lap">0:00.000</span><small>🏆 <span data-d="best">–</span></small></div>
+        <span class="ds-badge delta" data-d="delta" aria-live="off" title="👻 vs your best lap · − = ahead" hidden></span>
+      </div>
+      <div class="ds-toast" data-d="toast"></div>
+      <div class="ds-lapcard" data-d="lapcard" aria-live="polite" title="Tap to hide" hidden></div>
+      <div class="ds-overlay" data-d="overlay"><div><p data-d="msg">⏳ Loading</p><button class="ds-cta a-go" type="button" data-d="start" hidden>▶ Drive</button></div></div>
+      <div class="a-wizard" data-a="wizard" role="dialog" aria-label="Fix controls" hidden><div>
+        <b>🎮 Fix controls</b>
+        <ol><li data-w="0">1</li><li data-w="1">2</li><li data-w="2">3</li></ol>
+        <p data-w="step">🟢 Press the gas</p>
+        <span class="k" data-w="note">Then let go</span>
+        <div class="a-bar"><button type="button" class="ds-pill" data-w="again" hidden>🔁 Try again</button><button type="button" class="ds-pill" data-w="close">✖ Close</button></div>
+      </div></div>
+    </div>
+    <div class="a-bar">
+      <div class="track-picker" id="track-picker"></div>
+    </div>
+    <div class="a-bar">
+      <span class="a-hint" data-a="hint" aria-live="polite">⌨️ ← → steer · ↑ gas · ↓ brake</span>
+      <button type="button" class="ds-pill" data-a="fix" hidden>🎮 Fix controls</button>
+      <button type="button" class="ds-pill" data-a="unfix" title="Forget your fixed controls · use the preset" hidden>↺ Preset</button>
+      <button type="button" class="ds-pill" data-d="reset">🔁 Reset</button>
+      <button type="button" class="ds-pill" data-d="fullscreen">⛶ Full</button>
+    </div>
+    <!-- drive.js reads and drives these; the ⚙️ buttons above click them. -->
+    <div hidden>
+      <button type="button" data-d="sound"></button>
+      <button type="button" data-d="camera"></button>
+      <button type="button" data-d="r3d"></button>
+      <span data-d="status"></span>
+    </div>
+  </div>
+  <p class="a-credit">🏁 Track maps © OpenStreetMap contributors (ODbL)</p>
+</main>
+<script src="arcadecore.js"></script>
+<script src="audio.js"></script>
+<script src="pace.js"></script>
+<script src="world3d.js"></script>
+<script>/* 🎮 ADR-0049: test-only fake G29, never loaded without ?fakepad or #fakepad */ if (/[?#&]fakepad\b/.test(location.search + location.hash)) document.write('<script src="fakepad.js"><\/script>');</script>
+<script src="drive.js"></script>
+<script src="tracks.js"></script>
+<script src="ghost.js"></script>
+<script src="lapcard.js"></script>
+<script src="arcade.js"></script>
+</body>
+</html>
