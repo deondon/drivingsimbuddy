@@ -1,6 +1,6 @@
 # 🏎️ Driving Sim Buddy · Arcade
 
-**A browser racing game with real circuits, a coach that builds the next track for you, and a ghost of your best lap.**
+**A browser racing game with real circuits, traffic to pass, and a ghost of your best lap to beat.**
 
 The car physics is written in Rust and compiled to WebAssembly. The page is plain HTML and JavaScript, with a three.js 3D view. There is no server: settings, best laps and ghosts stay in your browser.
 
