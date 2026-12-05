@@ -4,11 +4,13 @@
 
 The car physics is written in Rust and compiled to WebAssembly. The page is plain HTML and JavaScript, with a three.js 3D view. There is no server: settings, best laps and ghosts stay in your browser.
 
+**▶ [Play it in your browser](https://deondon.github.io/drivingsimbuddy/)** · no install, keyboard is enough (↑ gas · ↓ brake · ← → steer).
+
 ![Driving on the classic lap](docs/screenshots/02-driving.png)
 
 ## ▶ Play in 1 minute
 
-1. Build it once and serve `dist/` with any static web server:
+1. Open **https://deondon.github.io/drivingsimbuddy/**, or build it yourself and serve `dist/` with any static web server:
    ```bash
    ./build.sh
    python3 -m http.server -d dist 8000   # then open http://localhost:8000

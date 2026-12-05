@@ -28,7 +28,11 @@ const URL0 = `http://127.0.0.1:${server.port}/`;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function shot(page: Page, name: string, what: string, fullPage = false) {
-  await page.screenshot({ path: join(OUT, name + ".png"), fullPage });
+  // Software 3D can keep the page busy: allow 90 s and one retry.
+  for (let i = 0; ; i++) {
+    try { await page.screenshot({ path: join(OUT, name + ".png"), fullPage, timeout: 90000 }); break; }
+    catch (e) { if (i >= 1) throw e; console.error(`retrying ${name}.png`); await wait(2000); }
+  }
   console.log(`📸 ${name}.png · ${what}`);
 }
 async function open(page: Page) {
