@@ -107,7 +107,7 @@
   // follows the nearest road point and stays `under` metres below the road within `clear` metres of
   // the centre line, so the road always shows and nearby sections at other heights never cover it.
   function terrain(w, opts = {}) {
-    const pad = opts.pad || 260, under = opts.under || 0.12, clear = opts.clear || 14, maxVerts = opts.maxVerts || 90000;
+    const pad = opts.pad || 260, under = opts.under || 0.2, clear = opts.clear || 14, maxVerts = opts.maxVerts || 90000;
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, ySum = 0;
     for (let i = 0; i < w.n; i++) { x0 = Math.min(x0, w.px[i]); x1 = Math.max(x1, w.px[i]); z0 = Math.min(z0, w.pz[i]); z1 = Math.max(z1, w.pz[i]); ySum += w.py[i]; }
     x0 -= pad; x1 += pad; z0 -= pad; z1 += pad;
@@ -123,7 +123,15 @@
       if (!buckets.has(k)) buckets.set(k, []);
       buckets.get(k).push(i);
     }
-    const h = new Float32Array(nx * nz), d = new Float32Array(nx * nz), ny = new Float32Array(nx * nz);
+    const h = new Float32Array(nx * nz), d = new Float32Array(nx * nz), ny = new Float32Array(nx * nz), lo = new Float32Array(nx * nz).fill(Infinity);
+    // A vertex's triangles cover ground up to one cell diagonal (cell·√2) away. The road is flat
+    // across and linear between samples, so clamp each vertex under the LOWEST road sample whose strip
+    // (± half-width + kerb across, ± half the sample gap along) its triangles reach. The nearest sample
+    // alone is not enough: on a hill it can sit higher than the road a triangle covers, and the grass
+    // shows through. Measuring to the strip (not the centre line) keeps the ground close to the road.
+    const diag = cell * Math.SQRT2 + 0.25, gap = (w.length / w.n) * step * 0.5 + 0.25;
+    const reach = (w.hwMax || 6.1) + 1.3 + diag + gap, rings = Math.ceil(reach / B);
+    const hwOf = (p) => (w.hw ? w.hw[p] : 6.1) + 1.3;
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       const x = x0 + i * cell, z = z0 + j * cell, bx = Math.floor(x / B), bz = Math.floor(z / B);
       let best = Infinity, by = mean;
@@ -133,6 +141,14 @@
         if (list) for (const p of list) { const dd = (w.px[p] - x) ** 2 + (w.pz[p] - z) ** 2; if (dd < best) { best = dd; by = w.py[p]; } }
       }
       const k = j * nx + i;
+      for (let a = -rings; a <= rings; a++) for (let b = -rings; b <= rings; b++) {
+        const list = buckets.get(key(bx + a, bz + b));
+        if (list) for (const p of list) {
+          if (w.py[p] >= lo[k]) continue;
+          const dx = x - w.px[p], dz = z - w.pz[p], al = Math.abs(dx * w.fx[p] + dz * w.fz[p]), ac = Math.abs(dz * w.fx[p] - dx * w.fz[p]);
+          if (Math.hypot(Math.max(0, al - gap), Math.max(0, ac - hwOf(p))) <= diag) lo[k] = w.py[p];
+        }
+      }
       best = Math.sqrt(best);
       d[k] = best; ny[k] = by;
       // Far from any road the ground eases to the lap's mean height.
@@ -147,8 +163,9 @@
       }
     }
     for (let k = 0; k < h.length; k++) {
-      if (d[k] < clear) h[k] = Math.min(h[k], ny[k] - under);
-      else h[k] -= Math.min(1.2, (d[k] - clear) * 0.03); // gentle verge falling away from the track
+      if (d[k] >= clear) h[k] -= Math.min(1.2, (d[k] - clear) * 0.03); // gentle verge falling away from the track
+      else h[k] = Math.min(h[k], ny[k] - under);
+      if (lo[k] < Infinity) h[k] = Math.min(h[k], lo[k] - under); // never above any road it can reach
     }
     return { x0, z0, nx, nz, cell, h, mean };
   }

@@ -164,7 +164,7 @@ function terrainMesh(t) {
   m.receiveShadow = true;
   return m;
 }
-let terrainMat = null;
+let terrainMat = null, skirtMat = null;
 
 // ---------- car (procedural, nose at −z, origin on the ground at the car's centre) ----------
 const tyreMat = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.9 });
@@ -338,7 +338,8 @@ export async function create(opts) {
   const backend = renderer.backend && renderer.backend.isWebGPUBackend ? "WebGPU" : "WebGL2";
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.1, 2500);
+  // near 0.25 m (not 0.1): 2.5× the depth precision, so far road and grass do not flicker into each other.
+  const camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.25, 2500);
   scene.add(camera);
   const hemi = new THREE.HemisphereLight(0xffffff, 0x333333, 1);
   const sun = new THREE.DirectionalLight(0xffffff, 3);
@@ -489,7 +490,13 @@ export async function create(opts) {
     const kL = new THREE.Mesh(ribbon(world, (i) => W3.kerbAt(world, i, -1) ? [[-H(i) - 1.3, 0.0, 0], [-H(i) - 1.2, 0.05, 0.1], [-H(i), 0.05, 1]] : [[-H(i), 0, 0], [-H(i), 0, 0.1], [-H(i), 0, 1]], 8), kerb);
     const kR = new THREE.Mesh(ribbon(world, (i) => W3.kerbAt(world, i, 1) ? [[H(i), 0.05, 0], [H(i) + 1.2, 0.05, 0.9], [H(i) + 1.3, 0.0, 1]] : [[H(i), 0, 0], [H(i), 0, 0.9], [H(i), 0, 1]], 8), kerb);
     for (const m of [kL, kR]) m.receiveShadow = true;
-    worldGroup.add(road, kL, kR, terrainMesh(W3.terrain(world, { clear: world.hwMax + 8 })));
+    // A short grass skirt down from each outer edge: where the ground grid (5 m cells) cannot follow a
+    // steep road, the gap under the edge reads as a bank instead of a floating road.
+    if (!skirtMat) { skirtMat = terrainMat.clone(); skirtMat.side = THREE.DoubleSide; }
+    const edge = (i, side) => (W3.kerbAt(world, i, side) ? H(i) + 1.3 : H(i)) * side;
+    const sL = new THREE.Mesh(ribbon(world, (i) => [[edge(i, -1), 0, 0], [edge(i, -1) - 0.6, -3.5, 1]], 8), skirtMat);
+    const sR = new THREE.Mesh(ribbon(world, (i) => [[edge(i, 1), 0, 0], [edge(i, 1) + 0.6, -3.5, 1]], 8), skirtMat);
+    worldGroup.add(road, kL, kR, sL, sR, terrainMesh(W3.terrain(world, { clear: world.hwMax + 8 })));
     // A wide ring of ground past the terrain grid, at the mean height.
     let minY = Infinity; for (let i = 0; i < n; i++) minY = Math.min(minY, world.py[i]);
     const ground = new THREE.Mesh(new THREE.CircleGeometry(6000, 48), grass);
